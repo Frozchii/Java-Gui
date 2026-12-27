@@ -1,9 +1,17 @@
 package com.example;
 
 import java.sql.*;
-
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import java.io.File;
+import java.io.IOException;
+
+import jxl.Sheet;
+import jxl.Workbook;
+import jxl.write.Label;
+import jxl.write.WritableSheet;
+import jxl.write.WritableWorkbook;
+import jxl.write.WriteException;
 
 public class FormDataKaryawan extends JFrame {
     JLabel lblId = new JLabel(".......");
@@ -98,33 +106,67 @@ public class FormDataKaryawan extends JFrame {
         add(btnExport);
         add(btnImport);
                 
-        //add button
+        //insert button
         btnTambah.addActionListener(e -> {
-            String sql = "INSERT INTO karyawan (NamaLengkap, TempatLahir, TglLahir, "
-                + "BulanLahir, TahunLahir, Pendidikan, Status) VALUES (?, ?, ?, ?, ?, ?, ?)";
-            try {
-                Connection conn = Koneksi.getConnection();
-                PreparedStatement p = conn.prepareStatement(sql);
-
-                p.setString(1, txtNama.getText());
-                p.setString(2, txtTempat.getText());
-                p.setInt(3, Integer.parseInt(txtTgl.getText()));
-                p.setInt(4, Integer.parseInt(txtBln.getText()));
-                p.setInt(5, Integer.parseInt(txtThn.getText()));
-                p.setString(6, cbPendidikan.getSelectedItem().toString());
-                p.setString(7, cbStatus.getSelectedItem().toString());
-
-                p.executeUpdate();
-                p.close();
-                loadData();
-                JOptionPane.showMessageDialog(this, "Data tersimpan");
-            } catch (SQLException | NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "Gagal: " + ex.getMessage());
-            }
+            insert();
         });
 
         //delete button
         btnHapus.addActionListener(e -> {
+            delete();
+        });
+
+        //update button
+        btnUbah.addActionListener(e -> {
+           update();
+        });
+
+        //reset button
+        btnReset.addActionListener(e -> {
+            reset();
+            loadData();
+        });
+
+        //search button
+        btnCari.addActionListener(e -> {
+            search();
+        });
+
+        //export excel 
+        btnExport.addActionListener(e -> {
+            exporExcel();
+        });
+
+
+        //select dari tabel
+        tblKaryawan.getSelectionModel().addListSelectionListener(e -> {
+            int baris = tblKaryawan.getSelectedRow();
+            if (baris != -1) {
+                lblId.setText(String.valueOf(model.getValueAt(baris, 0)));
+                txtNama.setText(model.getValueAt(baris, 1).toString());
+                txtTempat.setText(model.getValueAt(baris, 2).toString());
+                txtTgl.setText(model.getValueAt(baris, 3).toString());
+                txtBln.setText(model.getValueAt(baris, 4).toString());
+                txtThn.setText(model.getValueAt(baris, 5).toString());
+                cbPendidikan.setSelectedItem(model.getValueAt(baris, 6).toString());
+                cbStatus.setSelectedItem(model.getValueAt(baris, 7).toString());
+            }
+        });
+
+        loadData();
+        
+    }
+
+        private void tambah(String label, int lx, int ly,
+                    JTextField tf, int tx, int ty, int tw) {
+            JLabel l = new JLabel(label);
+            l.setBounds(lx, ly, 100, 25);
+            tf.setBounds(tx, ty, tw, 25);
+            add(l);
+            add(tf);
+        }
+
+        private void delete() {
             String sql = "DELETE FROM karyawan WHERE id = ?";
             try {
                 Connection conn = Koneksi.getConnection();
@@ -139,13 +181,10 @@ public class FormDataKaryawan extends JFrame {
                JOptionPane.showMessageDialog(this, "Gagal: " + ex.getMessage());
             }
             
-        });
+        }
 
-        //cari button
-
-        //update button
-        btnUbah.addActionListener(e -> {
-            String sql = "UPDATE karyawan SET NamaLengkap = ? , TempatLahir = ? , TglLahir = ?, "
+        private void update() {
+             String sql = "UPDATE karyawan SET NamaLengkap = ? , TempatLahir = ? , TglLahir = ?, "
                         + "BulanLahir = ?, TahunLahir = ?, Pendidikan = ? , Status = ? "
                         + "WHERE id = ?";
 
@@ -171,50 +210,33 @@ public class FormDataKaryawan extends JFrame {
             } catch (SQLException | NumberFormatException ex) {
                 JOptionPane.showMessageDialog(this, "Gagal: " + ex.getMessage());
             }
-        });
-
-        //reset button
-        btnReset.addActionListener(e -> {
-            reset();
-            loadData();
-        });
-
-        //search button
-
-        btnCari.addActionListener(e -> {
-            cari();
-        });
-
-        //select dari tabel
-        tblKaryawan.getSelectionModel().addListSelectionListener(e -> {
-            int baris = tblKaryawan.getSelectedRow();
-            if (baris != -1) {
-                lblId.setText(String.valueOf(model.getValueAt(baris, 0)));
-                txtNama.setText(model.getValueAt(baris, 1).toString());
-                txtTempat.setText(model.getValueAt(baris, 2).toString());
-                txtTgl.setText(model.getValueAt(baris, 3).toString());
-                txtBln.setText(model.getValueAt(baris, 4).toString());
-                txtThn.setText(model.getValueAt(baris, 5).toString());
-                cbPendidikan.setSelectedItem(model.getValueAt(baris, 6).toString());
-                cbStatus.setSelectedItem(model.getValueAt(baris, 7).toString());
-            }
-        });
-
-        
-        loadData();
-        
-    }
-
-        void tambah(String label, int lx, int ly,
-                    JTextField tf, int tx, int ty, int tw) {
-            JLabel l = new JLabel(label);
-            l.setBounds(lx, ly, 100, 25);
-            tf.setBounds(tx, ty, tw, 25);
-            add(l);
-            add(tf);
         }
 
-        private void cari(){
+        private void insert() {
+            String sql = "INSERT INTO karyawan (NamaLengkap, TempatLahir, TglLahir, "
+                + "BulanLahir, TahunLahir, Pendidikan, Status) VALUES (?, ?, ?, ?, ?, ?, ?)";
+            try {
+                Connection conn = Koneksi.getConnection();
+                PreparedStatement p = conn.prepareStatement(sql);
+
+                p.setString(1, txtNama.getText());
+                p.setString(2, txtTempat.getText());
+                p.setInt(3, Integer.parseInt(txtTgl.getText()));
+                p.setInt(4, Integer.parseInt(txtBln.getText()));
+                p.setInt(5, Integer.parseInt(txtThn.getText()));
+                p.setString(6, cbPendidikan.getSelectedItem().toString());
+                p.setString(7, cbStatus.getSelectedItem().toString());
+
+                p.executeUpdate();
+                p.close();
+                loadData();
+                JOptionPane.showMessageDialog(this, "Data tersimpan");
+            } catch (SQLException | NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Gagal: " + ex.getMessage());
+            }
+        }
+
+        private void search(){
             try{
                 Connection conn = Koneksi.getConnection();
                 Statement s = conn.createStatement();
@@ -258,7 +280,7 @@ public class FormDataKaryawan extends JFrame {
         }
 
 
-        public void loadData() {
+        private void loadData() {
             model.setRowCount(0);
             try {
                 Connection conn = Koneksi.getConnection();
@@ -286,8 +308,36 @@ public class FormDataKaryawan extends JFrame {
             } catch (SQLException e) {
                 System.out.println("Terjadi error: " + e.getMessage());
             }
+            
         }
-
         
+        private void exporExcel() {
+            try {
+                WritableWorkbook wb = Workbook.createWorkbook(new File("karyawan.xls"));
+                
+                WritableSheet sheet = wb.createSheet("Karyawan", 0);
+                
+                //tabel head
+                for (int k = 0; k < model.getColumnCount(); k++) {
+                    sheet.addCell(new Label(k , 0 , model.getColumnName(k).toString()));
+                }
+
+                for (int b = 0; b < model.getRowCount(); b++) {
+                    for (int k = 0; k < model.getColumnCount(); k++) {
+                        String data = model.getValueAt(b, k).toString();
+
+                        sheet.addCell(new Label(k , b + 1 , data));
+                    }
+                }
+
+                wb.write();
+                wb.close();
+
+                JOptionPane.showMessageDialog(this, "berhasil dibuat");
+
+            }  catch (IOException | WriteException ex) {
+                JOptionPane.showMessageDialog(this, "Gagal export: " + ex.getMessage());
+            }
+        }
 
 }
